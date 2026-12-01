@@ -53,6 +53,8 @@ final class Listener: ObservableObject {
     var onWake: () -> Void = { }                                // "hey dos" heard: the app shows that it listens
     var onDone: () -> Void = { }                                // that request is over
     private var wakeRun = false, wakes = 0, lastOutcome = "none yet", wakeDeadline = Date.distantPast
+    private var cur: [String: Any]? = nil                       // the request after the last "hey dos", as counts (never words)
+    private var wakeLog: [[String: Any]] = []
     private(set) var lastWake = Date.distantPast
     private(set) var lastWasWake = false                        // the text just given came after "hey dos": a new request, even in a yes/no window
     private let engine = AVAudioEngine()
@@ -161,6 +163,7 @@ final class Listener: ObservableObject {
         request = r
         guard startMic() else { if !wake { allowed = false }; return }
         feed.set(r, replay: replay)
+        if afterWake { count("runs") }
         if wake { waiting = true; note("waiting for hey dos") } else { listening = true }
         var woke = false, skip = 0, inRequest = afterWake
         if wake { lastRunHeard = heardCount; heardCount = 0 }
@@ -174,7 +177,7 @@ final class Listener: ObservableObject {
                         self.heardCount += 1; self.liveNote()
                         guard let w = Listener.wakeAny(guesses, from: skip) else { if result.isFinal { self.restartWake("a pause without the phrase") }; return }
                         if self.busy() { skip = (text as NSString).length; return }   // vdos's own voice
-                        self.wokeNow()
+                        self.wokeNow(w.rest.isEmpty ? "pause after hey dos" : "one breath")
                         if w.rest.isEmpty {                               // the usual way, a pause after "hey dos": a fresh run hears only what comes after the chime
                             self.run(wake: false, replay: false, afterWake: true)
                             return
@@ -187,24 +190,27 @@ final class Listener: ObservableObject {
                         return
                     }
                     if woke {                                             // the one-breath request: the words after the phrase, in any guess
+                        self.count("results")
                         if let w = Listener.wakeAny(guesses, from: max(0, skip - 40)), !w.rest.isEmpty { self.partial = w.rest }
                         self.wait(1.8)
                         if result.isFinal { self.end() }
                         return
                     }
                     if !inRequest, let w = Listener.wake(text), w.start < 3 {   // "hey dos" said into an open mic (the orb, a yes/no): a request as after a wake
-                        inRequest = true; self.wokeNow()
+                        inRequest = true; self.wokeNow("hey dos into an open mic")
                         self.wait(max(1, self.wakeDeadline.timeIntervalSinceNow))
                     }
                     let said = inRequest ? Listener.stripWake(text) : text
-                    self.partial = said
-                    if said.isEmpty {                                     // only "hey dos" so far: wait for the request itself
-                        if result.isFinal { self.reopen(inRequest) }
+                    if inRequest { self.count("results"); if !said.isEmpty { self.count("results_with_words") } }
+                    if said.isEmpty {                                     // nothing new: words already heard are kept (a last empty result must not erase them)
+                        if result.isFinal { if self.partial.isEmpty { self.reopen(inRequest) } else { self.end() } }
                         return
                     }
+                    self.partial = said
                     self.wait(inRequest ? 1.8 : 1.3)                      // after "hey dos" a longer pause before vdos takes it as done
                     if result.isFinal { self.end() }
                 } else if error != nil {
+                    if !wake || woke { self.noteError((error! as NSError).code) }
                     if wake && !woke { self.restartWake("recognizer stopped (\((error! as NSError).code))") }
                     else if self.partial.isEmpty { self.reopen(inRequest) } else { self.end() }
                 }
@@ -215,12 +221,16 @@ final class Listener: ObservableObject {
     }
 
     /// "hey dos" heard: a chime, the strip on screen, and 8 s to start the request
-    private func wokeNow() {
+    private func wokeNow(_ how: String = "") {
         lastWake = Date(); wakes += 1; wakeDeadline = Date().addingTimeInterval(8); wakeRun = true
+        cur = ["at": ISO8601DateFormatter().string(from: Date()), "how": how, "runs": 0, "results": 0, "results_with_words": 0, "errors": [Int](), "ended": ""]
         NSSound(named: "Glass")?.play()
         note("heard hey dos")
         onWake()
     }
+
+    private func count(_ k: String) { guard var c = cur else { return }; c[k] = ((c[k] as? Int) ?? 0) + 1; cur = c }
+    private func noteError(_ code: Int) { guard var c = cur else { return }; c["errors"] = ((c["errors"] as? [Int]) ?? []) + [code]; cur = c }
 
     /// the recognizer stopped before any request words: listen again until the time for the request is up
     private func reopen(_ afterWake: Bool) {
@@ -257,6 +267,7 @@ final class Listener: ObservableObject {
 
     func finish() {
         guard listening else { return }
+        if wakeRun, var c = cur, (c["ended"] as? String ?? "").isEmpty { c["ended"] = partial.isEmpty ? "time ran out with no words" : "pause after the words"; cur = c }
         request?.endAudio()
         feed.set(nil, replay: false)
         listening = false; level = 0
@@ -279,7 +290,18 @@ final class Listener: ObservableObject {
         listening = false; level = 0
         let t = partial.trimmingCharacters(in: .whitespacesAndNewlines)
         lastWasWake = wakeRun
-        if wakeRun { wakeRun = false; onDone(); lastOutcome = t.isEmpty ? "heard hey dos, then no request" : "heard hey dos and a request" }
+        if wakeRun {
+            wakeRun = false; onDone(); lastOutcome = t.isEmpty ? "heard hey dos, then no request" : "heard hey dos and a request"
+            if var c = cur {
+                if (c["ended"] as? String ?? "").isEmpty { c["ended"] = "recognizer finished" }
+                c["seconds"] = (Date().timeIntervalSince(lastWake) * 10).rounded() / 10
+                c["request_words"] = t.split(separator: " ").count
+                wakeLog.append(c); if wakeLog.count > 10 { wakeLog.removeFirst() }
+                cur = nil
+                let u = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".vdos/listener-wakes.json")
+                if let d = try? JSONSerialization.data(withJSONObject: wakeLog, options: [.prettyPrinted]) { try? d.write(to: u) }
+            }
+        }
         if !delivered && !t.isEmpty { delivered = true; onFinal(t) }
         if wakeOn { resumeWake() } else { stopMic() }
     }
@@ -308,6 +330,12 @@ final class Listener: ObservableObject {
     private var testing = false
     func testFileIfAny() {
         let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".vdos")
+        let sim = dir.appendingPathComponent("wake-sim")
+        if FileManager.default.fileExists(atPath: sim.path) {           // test: as if "hey dos" had just been heard
+            try? FileManager.default.removeItem(at: sim)
+            if waiting && !listening { wokeNow("simulated"); run(wake: false, replay: false, afterWake: true) }
+            return
+        }
         let f = dir.appendingPathComponent("wake-test.aiff")
         guard !testing, !listening, FileManager.default.fileExists(atPath: f.path), let recognizer else { return }
         let moved = dir.appendingPathComponent("wake-test-reading.aiff")

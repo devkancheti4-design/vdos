@@ -264,6 +264,16 @@ focus) and starts a fresh request run, the same as tapping the orb, given the la
 is kept; the phrase or its end is cut off the front (9/9 written cases, "hey dos does my Mac have updates" keeps "does").
 ~/.vdos/listener.json now counts wakes and says how the last one ended ("and a request" / "then no request").
 LIVE 15:40, 1 Dec 2026: the owner's own voice woke it ("It worked"): wakes 1, "heard hey dos and a request", the request "Open Spotify" went to the brain and was confirmed with a yes.
+Then "dos is too quickly stopping" and "its not taking input after hey dos": three causes, found one by one. (1) The end-of-speech
+timer (1.3 s) started on the replayed "hey dos" itself, so a natural pause after it ended the request: now the timer starts only on
+request words, there are 8 s to begin, and 1.8 s of quiet ends it. (2) The replayed sound came out as junk ("No"), which was sent, and
+the next "hey dos" landed in its yes/no question as a "no": now, after a pause, the request run hears only what comes after the chime;
+said in one breath, the same run goes on; and "hey dos ..." into an open yes/no mic is a new request. (3) The real one: a last result
+that came back empty after vdos stopped listening wiped the words already heard, so nothing was sent ("heard hey dos, then no
+request"). Found with a record of every request after "hey dos" (~/.vdos/listener-wakes.json: how it began, runs, results, results
+with words, recognizer error codes, how it ended, seconds, number of request words; never the words) and a test switch
+(~/.vdos/wake-sim acts as if "hey dos" was heard). Same test before and after the fix: 5 results with words and 0 words sent; then
+"What time is it" (4 words) sent to the brain.
 
 ## Not yet
 
