@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>vdos</string>
+  <key>CFBundleIdentifier</key><string>ai.modell.vdos</string>
+  <key>CFBundleName</key><string>vdos</string>
+  <key>CFBundleDisplayName</key><string>vdos</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>vdos listens only while the orb is on, so you can talk to it.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>vdos turns your words into text on this Mac only.</string>
+  <key>NSAppleEventsUsageDescription</key><string>vdos controls Spotify, Chrome, Finder and System Events only for what you ask: playing a song, reading a new Google Meet link, seeing which file is selected in Finder so you can send it, and pressing Send in WhatsApp Web after you say yes.</string>
+  <key>NSContactsUsageDescription</key><string>vdos looks up the WhatsApp number of the person you name, on this Mac only.</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>ai.modell.vdos</string>
+      <key>CFBundleURLSchemes</key><array><string>vdos</string></array>
+    </dict>
+  </array>
+</dict>
+</plist>

@@ -1,0 +1,12 @@
+# build output
+lab/work-vdos/app/build/
+lab/work-vdos/learn/cls/
+__pycache__/
+.DS_Store
+# made on each Mac by scan.py and map.py: they name that Mac's apps, Shortcuts and folders, so they stay on it
+lab/work-vdos/laptop/mac.py
+lab/work-vdos/laptop/inventory.json
+lab/work-vdos/laptop/map.json
+lab/work-vdos/laptop/map.npz
+lab/work-vdos/laptop/map-df.json
+lab/work-vdos/laptop/test-map.json

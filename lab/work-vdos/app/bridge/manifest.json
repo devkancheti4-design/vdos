@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "vdos bridge",
+  "version": "0.4.1",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAstmu+Lh+aL25tErffs6EBZylH+3QHk09oqh8fdGKwKN/hzkak8YKlIIsxIE7XiGKDsyZgys1MNl/S8zy1t+VVgTdYC4vrVvDv+Snsl9m8QqV7jRU4k+5/1p6e9N21OCgwWJlKW+3UqB+9QXDFwlUTEitRFuaVT34KLkMjgxCR13JtPDi12uurBMo89QI9zYTn7zaXWk9yqVUHRbaPigqzqrJUftrvqvQC6NRUWnXLIY7fTfGpxXWmIZd7/3jndEXh16wY9OfunRhGvSQbcxKHmmrcl87/Oc1pqU422xlh5LV0FEB6HXptXWAWIHhNSlXCoKDmbEBvUL2HS3ktNiJWwIDAQAB",
+  "description": "Private: lets vdos on this Mac press Send, the call button and attach files in WhatsApp Web, and tells vdos when someone it messaged replies. Nothing goes anywhere else.",
+  "host_permissions": [
+    "https://web.whatsapp.com/*",
+    "http://127.0.0.1:8996/*",
+    "http://127.0.0.1:8987/*"
+  ],
+  "background": {
+    "service_worker": "bridge-bg.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "bridge-wa.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

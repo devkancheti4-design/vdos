@@ -1,0 +1,33 @@
+history: 1252 steps (17 lines were not commands), 240 different commands; rehearsals 24, teacher wrong 10%
+steps    1- 200  top-1: engine 23.0%  gene All Nets 30.5%  Model L reader 23.5%  plain 25.0%  bigram 26.0%  trigram 24.5% | needed the teacher: engine 100%, bigram 100%   (7 s)
+steps  201- 400  top-1: engine 31.0%  gene All Nets 34.5%  Model L reader 31.5%  plain 33.5%  bigram 27.5%  trigram 27.0% | needed the teacher: engine 97%, bigram 97%   (21 s)
+steps  401- 600  top-1: engine 31.5%  gene All Nets 36.5%  Model L reader 36.5%  plain 37.0%  bigram 23.5%  trigram 34.5% | needed the teacher: engine 100%, bigram 100%   (41 s)
+steps  601- 800  top-1: engine 29.5%  gene All Nets 31.0%  Model L reader 31.0%  plain 31.5%  bigram 36.0%  trigram 34.0% | needed the teacher: engine 99%, bigram 92%   (69 s)
+steps  801-1000  top-1: engine 29.0%  gene All Nets 31.5%  Model L reader 33.0%  plain 34.5%  bigram 37.5%  trigram 42.5% | needed the teacher: engine 100%, bigram 100%   (104 s)
+steps 1001-1200  top-1: engine 27.5%  gene All Nets 30.5%  Model L reader 33.0%  plain 27.0%  bigram 32.5%  trigram 34.5% | needed the teacher: engine 100%, bigram 100%   (145 s)
+steps 1201-1252  top-1: engine 26.9%  gene All Nets 30.8%  Model L reader 28.8%  plain 28.8%  bigram 36.5%  trigram 30.8% | needed the teacher: engine 92%, bigram 90%   (157 s)
+
+all 1252 steps, every prediction made before its lesson (240 steps, 19.2%, were a command never seen before: nobody can name those)
+                                         top-1   top-3   on commands seen before: top-1 / top-3
+Model L + All Nets (the vdos engine)     28.5%   34.3%    35.3% /  42.5%
+  its gene All Nets alone                32.3%   52.2%    40.0% /  64.6%
+  its Model L reader alone               31.3%   46.8%    38.7% /  57.9%
+plain reader, no Model L                 31.3%   47.2%    38.7% /  58.4%
+counting: most frequent                  17.6%   26.8%    21.7% /  33.1%
+counting: bigram                         30.8%   47.6%    38.0% /  58.9%
+counting: trigram                        32.7%   49.9%    40.5% /  61.8%
+
+training wheels (graduate after 10 right offers in a row; one wrong run sends a command back):
+  engine   ran by itself on  1.2% of all steps, right  73.3% of those; 0 commands graduated at the end
+  bigram   ran by itself on  2.4% of all steps, right  90.0% of those; 1 commands graduated at the end
+  trigram  ran by itself on  2.7% of all steps, right  85.3% of those; 1 commands graduated at the end
+
+forgetting: the first 375 steps asked again with no lessons, right after learning them and at the end (top-1):
+  Model L + All Nets (the vdos engine)    39.7% ->  36.5%
+    its gene All Nets alone               58.1% ->  77.1%
+    its Model L reader alone              44.0% ->  40.0%
+  plain reader, no Model L                34.1% ->  13.3%
+  counting: bigram                        51.2% ->  50.4%
+  counting: trigram                       66.9% ->  65.3%
+
+time: Model L's 8 looks 10.9 ms a step (all cores), an answer from every learner 2.7 ms, a lesson with 24 rehearsals 111 ms (one core); 228 commands known at the end; total 159 s

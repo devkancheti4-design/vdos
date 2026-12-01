@@ -1,0 +1,22 @@
+{"commands": [
+ {"name": "show what changed", "argv": ["git", "status", "--short", "--branch"], "risk": "safe", "lines": 30, "say": ["show me what changed", "what did I change", "git status", "any changes in the project"]},
+ {"name": "recent commits", "argv": ["git", "log", "--oneline", "-10"], "risk": "safe", "say": ["show the last commits", "what was committed recently", "git log", "recent history"]},
+ {"name": "list files", "argv": ["ls", "-la"], "risk": "safe", "lines": 30, "say": ["list the files", "what's in this folder", "show me the files here", "ls"]},
+ {"name": "where am i", "argv": ["pwd"], "risk": "safe", "say": ["where am I", "which folder is this", "current directory", "what's my working folder"]},
+ {"name": "disk space", "argv": ["df", "-h", "/"], "risk": "safe", "say": ["how much disk space is left", "is my disk full", "free space on the drive", "storage left"]},
+ {"name": "battery", "argv": ["pmset", "-g", "batt"], "risk": "safe", "say": ["how's my battery", "battery level", "how much charge do I have", "am I charging"]},
+ {"name": "what time is it", "argv": ["date", "+%A %d %B %Y, %H:%M"], "risk": "safe", "say": ["what time is it", "what's the date today", "tell me the time", "which day is it"]},
+ {"name": "how long it's been on", "argv": ["uptime"], "risk": "safe", "say": ["how long has my laptop been on", "uptime", "when did I last restart", "how long since reboot"]},
+ {"name": "busiest apps", "argv": ["ps", "-Ao", "pcpu,pmem,comm", "-r"], "risk": "safe", "lines": 10, "say": ["what's using my cpu", "which apps are busy", "why is my mac slow", "top processes"]},
+ {"name": "memory", "argv": ["vm_stat"], "risk": "safe", "lines": 12, "say": ["how much memory is free", "memory use", "is my ram full", "check memory"]},
+ {"name": "am i online", "argv": ["ping", "-c", "2", "1.1.1.1"], "risk": "safe", "say": ["am I online", "check the internet", "is the network working", "test my connection"]},
+ {"name": "my ip address", "argv": ["ipconfig", "getifaddr", "en0"], "risk": "safe", "say": ["what's my ip", "my ip address", "local ip", "what address do I have on wifi"]},
+ {"name": "mac version", "argv": ["sw_vers"], "risk": "safe", "say": ["which macos am I on", "mac version", "what version of the system", "os version"]},
+ {"name": "open safari", "argv": ["open", "-a", "Safari"], "risk": "safe", "say": ["open safari", "start the browser", "launch safari", "open the web browser"]},
+ {"name": "open terminal", "argv": ["open", "-a", "Terminal"], "risk": "safe", "say": ["open terminal", "give me a terminal", "launch the terminal", "start a shell window"]},
+ {"name": "open this folder", "argv": ["open", "."], "risk": "safe", "say": ["open this folder", "show it in finder", "open the project in finder", "reveal the folder"]},
+ {"name": "search the web", "argv": ["open", "https://www.google.com/search?q={text}"], "risk": "safe", "say": ["search the web for cats", "google how to center a div", "search for flights to delhi", "look up the weather in hyderabad"]},
+ {"name": "big folders", "argv": ["du", "-sh", "lab", "data", "device", "pages"], "risk": "safe", "say": ["which folders are biggest", "how big are my folders", "what takes space in the project", "folder sizes"]},
+ {"name": "run the tests", "argv": ["python3", "-m", "pytest", "-q"], "risk": "confirm", "lines": 30, "say": ["run the tests", "test my code", "run pytest", "check if the tests pass"]},
+ {"name": "who am i", "argv": ["whoami"], "risk": "safe", "say": ["who am I logged in as", "which user is this", "whoami", "my user name"]}
+]}

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac Map</title>
+<style>
+  :root {
+    --bg0: #05060d; --bg1: #0c0f22; --panel: rgba(18, 21, 42, 0.74); --line: rgba(160, 170, 255, 0.14);
+    --fg: #e9ebf8; --muted: #9ca2c6; --faint: #6c7299; --accent: #8fa8ff;
+    --safe: #6ee7a8; --confirm: #ffc773; --never: #8a8fb0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1200px 800px at 70% 20%, #161a3a 0%, var(--bg1) 45%, var(--bg0) 100%); color: var(--fg);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+           backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+  #top { top: 16px; left: 16px; width: min(560px, calc(100vw - 32px)); padding: 16px 18px 14px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { margin: 2px 0 12px; color: var(--muted); font-size: 12.5px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=search] { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(160,170,255,.25);
+                       background: rgba(5,7,18,.6); color: var(--fg); font-size: 14.5px; outline: none; }
+  input[type=search]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(143,168,255,.18); }
+  .seg { display: inline-flex; border: 1px solid rgba(160,170,255,.22); border-radius: 10px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--muted); border: 0; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+  .seg button.on { background: rgba(143,168,255,.2); color: var(--fg); }
+  .lab { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-right: 2px; }
+  #legend { left: 16px; bottom: 16px; padding: 12px 14px; font-size: 12.5px; }
+  #legend .k { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 8px; cursor: pointer; user-select: none; }
+  #legend .k:hover { background: rgba(255,255,255,.05); }
+  #legend .k.off { opacity: .35; }
+  #legend .n { margin-left: auto; padding-left: 14px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; }
+  #results { margin: 10px -6px -4px; max-height: 36vh; overflow: auto; display: none; border-top: 1px solid var(--line); padding-top: 6px; }
+  .res { padding: 9px 10px; border-radius: 12px; cursor: pointer; }
+  .res:hover, .res.sel { background: rgba(143,168,255,.1); }
+  .res .nm { font: 12.5px ui-monospace, "SF Mono", Menlo, monospace; display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .res .nm span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .res .doc { color: var(--muted); font-size: 12.5px; margin: 3px 0 0 17px; }
+  .chip { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; margin-left: auto; flex: none; }
+  .chip.safe { color: var(--safe); } .chip.confirm { color: var(--confirm); } .chip.never { color: var(--never); }
+  .rh { color: var(--faint); font-size: 11.5px; margin: 2px 6px 6px; }
+  #code { right: 16px; bottom: 16px; width: min(560px, calc(100vw - 32px)); padding: 12px 14px; display: none; z-index: 4; }
+  #code pre { margin: 6px 0 0; max-height: 34vh; overflow: auto; font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: #cfd5ff; white-space: pre; }
+  #code .x { float: right; cursor: pointer; color: var(--faint); }
+  #tip { position: fixed; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: rgba(8,10,24,.92); border: 1px solid var(--line);
+         font-size: 12.5px; max-width: 360px; display: none; z-index: 5; }
+  #tip b { font: 12.5px ui-monospace, "SF Mono", Menlo, monospace; font-weight: 600; }
+  #foot { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); color: var(--faint); font-size: 11.5px; text-align: center; pointer-events: none; }
+  @media (max-width: 900px) { #foot { display: none; } #legend { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top" class="panel">
+  <h1>Your Mac in 3-D</h1>
+  <div class="sub" id="count">Loading the map…</div>
+  <div class="row"><input id="q" type="search" placeholder="Ask it anything: “play the next song”, “open my downloads”, “is my battery low”" autocomplete="off"></div>
+  <div class="row" style="margin-top:10px; justify-content: space-between">
+    <div class="row"><span class="lab">Read by</span><div class="seg" id="mode"><button data-v="both" class="on">Both</button><button data-v="words">Words</button><button data-v="meaning">Meaning</button></div></div>
+    <div class="row"><span class="lab">Shape</span><div class="seg" id="layout"><button data-v="xyz" class="on">Code</button><button data-v="meaning">Meaning</button></div></div>
+  </div>
+  <div id="results"></div>
+</div>
+<div id="legend" class="panel"></div>
+<div id="code" class="panel"><span class="x" id="cx">close</span><b id="cn"></b><pre id="cp"></pre></div>
+<div id="tip"></div>
+<div id="foot">Drag to turn · scroll to zoom · click a point to see its code · each point is one thing your Mac can do, placed by Live Vector Space</div>
+<script>
+const KINDS = {
+  'app': ['#6ea8ff', 4.2, 'Apps (open, quit)'], 'app command': ['#b388ff', 4.2, 'App commands'], 'app property': ['#ff8ad8', 3.6, 'App settings'],
+  'system': ['#ffb86b', 4.8, 'System basics'], 'settings page': ['#5ce1c6', 4.2, 'Settings pages'], 'place': ['#ffe066', 4.4, 'Folders'],
+  'shortcut': ['#7dff9a', 5.0, 'Shortcuts'], 'tool': ['#9aa1c8', 2.0, 'Command-line tools'] };
+const RISK = { safe: 'runs on yes', confirm: 'needs a click', never: 'map only' };
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let F = [], N = 0, pos, from, to, animT0 = 0, animDur = 2600, layout = 'xyz', mode = 'both';
+let yaw = 0.7, pitch = -0.32, dist = 980, lastTouch = 0, dragging = false, px = 0, py = 0;
+const hidden = new Set(), hl = new Map(); let star = null, sx, sy, sz, order = [], hover = -1, sel = null;
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+function resize() { cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; }
+addEventListener('resize', resize); resize();
+const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+fetch('map.json').then((r) => r.json()).then((m) => {
+  F = m.functions; N = F.length;
+  pos = new Float32Array(N * 3); from = new Float32Array(N * 3); to = new Float32Array(N * 3);
+  for (let i = 0; i < N * 3; i++) from[i] = (Math.random() * 2 - 1) * 420;      // the fluid: every point starts anywhere
+  setLayout('xyz', true);
+  sx = new Float32Array(N); sy = new Float32Array(N); sz = new Float32Array(N); order = [...Array(N).keys()];
+  const counts = {}; F.forEach((f) => counts[f.kind] = (counts[f.kind] || 0) + 1);
+  document.getElementById('count').textContent = `${N.toLocaleString()} things this Mac can do, each one a Python function in mac.py, placed by Live Vector Space`;
+  document.getElementById('legend').innerHTML = Object.entries(KINDS).filter(([k]) => counts[k]).map(([k, [c, , label]]) =>
+    `<div class="k" data-k="${k}"><span class="dot" style="background:${c};color:${c}"></span>${label}<span class="n">${counts[k].toLocaleString()}</span></div>`).join('');
+  document.querySelectorAll('#legend .k').forEach((el) => el.onclick = () => { const k = el.dataset.k; hidden.has(k) ? hidden.delete(k) : hidden.add(k); el.classList.toggle('off'); });
+  requestAnimationFrame(frame);
+});
+
+function setLayout(which, first) {
+  layout = which;
+  if (!first) for (let i = 0; i < N * 3; i++) from[i] = pos[i];
+  for (let i = 0; i < N; i++) { const p = F[i][which]; to[i * 3] = p[0] * 300; to[i * 3 + 1] = p[1] * 300; to[i * 3 + 2] = p[2] * 300; }
+  animT0 = performance.now(); animDur = first ? 2600 : 1200;
+}
+
+function frame(now) {
+  const t = Math.min(1, (now - animT0) / animDur), e = ease(t);
+  for (let i = 0; i < N * 3; i++) pos[i] = from[i] + (to[i] - from[i]) * e;
+  if (!dragging && now - lastTouch > 3500) yaw += 0.0011;
+  draw(); requestAnimationFrame(frame);
+}
+
+function project(x, y, z, W, H, f) {
+  const cy = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const x1 = x * cy + z * syw, z1 = -x * syw + z * cy, y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, zc = z2 + dist;
+  return [W / 2 + x1 * f / zc, H / 2 - y1 * f / zc, zc];
+}
+
+function draw() {
+  const W = cv.width, H = cv.height, f = Math.min(W, H) * 0.95;
+  ctx.clearRect(0, 0, W, H);
+  for (let i = 0; i < N; i++) { const [a, b, c] = project(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], W, H, f); sx[i] = a; sy[i] = b; sz[i] = c; }
+  order.sort((a, b) => sz[b] - sz[a]);
+  const any = hl.size > 0;
+  for (const i of order) {
+    const k = F[i].kind; if (hidden.has(k) || sz[i] < 60) continue;
+    const [col, base] = KINDS[k] || ['#999', 2];
+    const r = base * DPR * (dist / sz[i]) * (hl.has(i) ? 2.3 : 1);
+    let a = Math.max(0.22, Math.min(1, 1.3 - (sz[i] - dist + 320) / 700));
+    if (k === 'tool') a *= 0.62;
+    if (any && !hl.has(i)) a *= 0.55;
+    ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx[i], sy[i], Math.max(0.6, r), 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (star) {                                                     // where the request lands, with a line to each answer
+    const [qx, qy] = project(star[0], star[1], star[2], W, H, f);
+    for (const [i, rank] of hl) {
+      if (hidden.has(F[i].kind)) continue;
+      ctx.strokeStyle = `rgba(230,235,255,${0.55 - rank * 0.05})`; ctx.lineWidth = (rank === 0 ? 2 : 1) * DPR;
+      ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(sx[i], sy[i]); ctx.stroke();
+      ctx.fillStyle = (KINDS[F[i].kind] || ['#fff'])[0]; ctx.globalAlpha = 0.25;
+      ctx.beginPath(); ctx.arc(sx[i], sy[i], 11 * DPR, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.font = `${12 * DPR}px ui-monospace, SF Mono, Menlo, monospace`; ctx.textBaseline = 'middle';
+    for (const [i, rank] of hl) {
+      if (rank > 2 || hidden.has(F[i].kind)) continue;
+      const label = `${rank + 1}. ${F[i].name}()`, w = ctx.measureText(label).width, lx = sx[i] + 14 * DPR, ly = sy[i];
+      ctx.fillStyle = 'rgba(8,10,24,.78)'; ctx.fillRect(lx - 5 * DPR, ly - 10 * DPR, w + 10 * DPR, 20 * DPR);
+      ctx.fillStyle = '#f1f3ff'; ctx.fillText(label, lx, ly);
+    }
+    const g = ctx.createRadialGradient(qx, qy, 0, qx, qy, 18 * DPR); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(qx, qy, 18 * DPR, 0, 6.283); ctx.fill();
+  }
+  if (hover >= 0) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * DPR; ctx.beginPath(); ctx.arc(sx[hover], sy[hover], 7 * DPR, 0, 6.283); ctx.stroke(); }
+}
+
+cv.addEventListener('mousedown', (e) => { dragging = true; px = e.clientX; py = e.clientY; cv.classList.add('drag'); lastTouch = performance.now(); });
+addEventListener('mouseup', () => { dragging = false; cv.classList.remove('drag'); });
+addEventListener('mousemove', (e) => {
+  if (dragging) { yaw += (e.clientX - px) * 0.006; pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.clientY - py) * 0.006)); px = e.clientX; py = e.clientY; lastTouch = performance.now(); }
+  const mx = e.clientX * DPR, my = e.clientY * DPR; let best = -1, bd = (10 * DPR) ** 2;
+  if (e.target === cv) for (let j = order.length - 1; j >= 0; j--) { const i = order[j]; if (hidden.has(F[i].kind)) continue; const d = (sx[i] - mx) ** 2 + (sy[i] - my) ** 2; if (d < bd) { bd = d; best = i; break; } }
+  hover = best; const tip = document.getElementById('tip');
+  if (best < 0) { tip.style.display = 'none'; return; }
+  const fn = F[best];
+  tip.innerHTML = `<b>${esc(fn.name)}()</b><br>${esc(fn.doc)}<br><span style="color:${(KINDS[fn.kind] || ['#ccc'])[0]}">${esc(fn.kind)}</span> · <span class="chip ${fn.risk}" style="margin:0">${RISK[fn.risk] || fn.risk}</span>`;
+  tip.style.display = 'block'; tip.style.left = Math.min(innerWidth - 370, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+});
+cv.addEventListener('click', () => { if (hover >= 0) showCode(F[hover].name); });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); dist = Math.max(260, Math.min(3000, dist * (1 + e.deltaY * 0.0012))); lastTouch = performance.now(); }, { passive: false });
+cv.addEventListener('dblclick', () => { yaw = 0.7; pitch = -0.32; dist = 980; });
+
+document.querySelectorAll('#mode button').forEach((b) => b.onclick = () => { document.querySelectorAll('#mode button').forEach((x) => x.classList.toggle('on', x === b)); mode = b.dataset.v; ask(); });
+document.querySelectorAll('#layout button').forEach((b) => b.onclick = () => { document.querySelectorAll('#layout button').forEach((x) => x.classList.toggle('on', x === b)); setLayout(b.dataset.v); placeStar(); });
+
+let timer = null, lastRes = [];
+document.getElementById('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(ask, 260); });
+async function ask() {
+  const q = document.getElementById('q').value.trim(), box = document.getElementById('results');
+  if (!q) { hl.clear(); star = null; box.style.display = 'none'; return; }
+  const r = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=${mode}&k=8`).then((x) => x.json());
+  if (r.q !== document.getElementById('q').value.trim()) return;
+  lastRes = r.results; hl.clear(); r.results.forEach((x, n) => hl.set(x.i, n)); placeStar();
+  box.style.display = 'block';
+  box.innerHTML = `<div class="rh">Nearest to “${esc(q)}”, read by ${mode === 'both' ? 'words and meaning' : mode}</div>` + r.results.map((x, n) =>
+    `<div class="res" data-n="${esc(x.name)}"><div class="nm"><span class="dot" style="background:${(KINDS[x.kind] || ['#ccc'])[0]};color:${(KINDS[x.kind] || ['#ccc'])[0]}"></span><span class="t">${n + 1}. ${esc(x.name)}()</span><span class="chip ${x.risk}">${RISK[x.risk] || x.risk}</span></div><div class="doc">${esc(x.doc)}</div></div>`).join('');
+  box.querySelectorAll('.res').forEach((el) => el.onclick = () => { showCode(el.dataset.n); box.querySelectorAll('.res').forEach((y) => y.classList.toggle('sel', y === el)); });
+}
+function placeStar() {
+  if (!hl.size) { star = null; return; }
+  let w = 0; const s = [0, 0, 0];
+  for (const [i, rank] of hl) { const k = 1 / (rank + 1); w += k; for (let d = 0; d < 3; d++) s[d] += to[i * 3 + d] * k; }
+  star = s.map((v) => v / w);
+}
+async function showCode(name) {
+  const r = await fetch(`/api/code?name=${encodeURIComponent(name)}`).then((x) => x.json());
+  document.getElementById('cn').textContent = `mac.py · ${name}()`; document.getElementById('cp').textContent = r.code || 'not found';
+  document.getElementById('code').style.display = 'block';
+}
+document.getElementById('cx').onclick = () => document.getElementById('code').style.display = 'none';
+</script>
+</body>
+</html>

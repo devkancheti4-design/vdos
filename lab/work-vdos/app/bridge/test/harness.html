@@ -1,0 +1,165 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Bridge Jobs Test</title>
+<style>
+  body { font: 14px -apple-system, system-ui, sans-serif; margin: 16px; background: #f6f7f9; color: #111; }
+  #main { border: 1px solid #ccc; background: #fff; border-radius: 10px; padding: 10px; max-width: 520px; }
+  header, footer { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+  [role="button"], button { border: 1px solid #bbb; border-radius: 8px; padding: 4px 8px; background: #eef; cursor: pointer; }
+  [contenteditable] { flex: 1; border: 1px solid #ccc; border-radius: 8px; padding: 6px; min-height: 18px; }
+  .message-out { background: #dcf8c6; margin: 4px 0; padding: 4px 8px; border-radius: 6px; }
+  [role="menu"] { border: 1px solid #999; background: #fff; padding: 4px; display: inline-flex; gap: 6px; }
+  #results { white-space: pre-wrap; font: 12px ui-monospace, Menlo, monospace; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h3>vdos bridge: jobs on a stand-in WhatsApp page (made-up chat, nothing real)</h3>
+<div id="pane-side"></div>
+<div id="stage"></div>
+<div id="results">running…</div>
+<script>
+// a stand-in for chrome.runtime: the bridge asks for jobs here and reports here
+const log = []; let job = null, waiting = null;
+window.chrome = { runtime: { sendMessage(msg, cb) {
+  setTimeout(() => {
+    if (msg.type === 'job') cb(job ? { job } : {});
+    else if (msg.type === 'jobDone') { const r = msg.result; job = null; if (waiting) { const w = waiting; waiting = null; w(r); } cb({}); }
+    else if (msg.type === 'watch') cb({ names: [], phones: [] });
+    else if (msg.type === 'file') cb(msg.token === 'tok1' ? { name: 'image (2).pdf', mime: 'application/pdf', data: btoa('a made-up pdf') }
+      : msg.token === 'tok2' ? { name: 'beach.jpg', mime: 'image/jpeg', data: btoa('a made-up photo') } : {});
+    else cb({});
+  }, 5);
+} } };
+const clicks = [];
+function chat({ title, header, draft, id }) {
+  document.getElementById('stage').innerHTML = `<div id="main"><header><span title="${title}">${title}</span>${header}</header>
+    <div class="message-out" ${id ? `data-id="${id}"` : ''}>an older message</div><footer><div contenteditable="true" role="textbox">${draft}</div>
+    <div role="button" aria-label="Voice message"><span data-icon="ptt"></span></div><button aria-label="Send"><span data-icon="send"></span></button></footer></div>`;
+  const m = document.getElementById('main');
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('[role="button"], button, [role="menuitem"]'); if (!b) return;
+    const l = b.getAttribute('aria-label') || b.textContent.trim(); clicks.push(l);
+    if (l === 'Send') { const box = m.querySelector('footer [contenteditable]'); const d = document.createElement('div'); d.className = 'message-out'; d.textContent = box.innerText; box.before; m.insertBefore(d, m.querySelector('footer')); box.innerText = ''; }
+    if (l === 'Voice call' || l === 'Video call') { const o = document.createElement('div'); o.setAttribute('aria-label', 'End call'); o.textContent = 'Calling…'; document.body.appendChild(o); }
+    if (l === 'Call') { const menu = document.createElement('div'); menu.setAttribute('role', 'menu'); menu.innerHTML = '<div role="menuitem">Voice call</div><div role="menuitem">Video call</div>'; m.appendChild(menu); }
+  });
+}
+const CALLS = '<div role="button" aria-label="Video call"><span data-icon="video-call"></span></div><div role="button" aria-label="Voice call"><span data-icon="voice-call"></span></div>';
+const OTHER = '<div role="button" aria-label="Search"><span data-icon="search"></span></div><div role="button" aria-label="Menu"><span data-icon="menu"></span></div>';
+let n = 0;
+async function run(name, setup, j, expect) {
+  document.querySelectorAll('[aria-label="End call"]').forEach((e) => e.remove()); clicks.length = 0;
+  setup(); const t0 = Date.now();
+  const r = await new Promise((ok) => { waiting = ok; job = Object.assign({ id: 'job' + (++n) }, j); });
+  const res = expect(r); log.push(`${res ? 'ok  ' : 'FAIL'} ${name}  (${Date.now() - t0} ms)  -> ${JSON.stringify(r)}  clicks=${JSON.stringify(clicks)}`);
+  document.getElementById('results').textContent = log.join('\n');
+}
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// one scenario per fresh page (?fresh=...): the bridge trusts "the first chat opened after vdos's link loaded the page" only on a fresh page
+async function fresh(kind) {
+  const other = { title: 'Kavya Nair', header: CALLS + OTHER };          // saved on the phone under another name than vdos's "Nila"
+  const send = { kind: 'send', phone: '919000000001', name: 'Nila', text: 'Hello' }, call = { kind: 'call', phone: '919000000001', name: 'Nila', video: false };
+  if (kind === 'send') { chat({ ...other, draft: 'Hello' }); await wait(1000);
+    await run('fresh page, saved under another name: Send pressed', () => {}, send, (r) => r.ok && clicks.join() === 'Send'); }
+  if (kind === 'call') { chat({ ...other, draft: '' }); await wait(1000);
+    await run('fresh page, saved under another name: Voice call pressed', () => {}, call, (r) => r.ok && clicks.join() === 'Voice call'); }
+  if (kind === 'late') { chat({ ...other, draft: 'Hello' }); await wait(16500);
+    await run('page not loaded for this job, other name: never pressed', () => {}, send, (r) => !r.ok && r.reason === 'the chat did not open' && clicks.length === 0); }
+  if (kind === 'digits-match') { chat({ ...other, draft: 'Hello', id: 'true_919000000001@c.us_3EB0AA' }); await wait(16500);
+    await run('number in the message ids matches: Send pressed (even late)', () => {}, send, (r) => r.ok && clicks.join() === 'Send'); }
+  if (kind === 'digits-mismatch') { chat({ title: 'Nila', header: CALLS, draft: 'Hello', id: 'false_919999999999@c.us_3EB0BB' }); await wait(1000);
+    await run('name matches but the message ids say another number: never pressed', () => {}, send, (r) => !r.ok && clicks.length === 0); }
+  log.push(log.every((l) => l.startsWith('ok')) ? 'ALL PASS' : 'SOME FAILED'); document.getElementById('results').textContent = log.join('\n');
+}
+// files, as real WhatsApp Web behaves: the attach menu's inputs (sticker, audio, photos & videos, document, in that page order); a file
+// its input does not take is refused with a toast and no preview (the owner saw "1 file you tried adding is not supported"); the
+// preview has a caption box, the file's name and its own Send; and a "Send" button that has nothing to do with it sits in the chat list.
+//   mode 'menu': the inputs are there once the menu opens;  'lazy': an input appears only when its menu item is chosen;
+//   'drop': no inputs at all, a dropped file opens the preview;  'refuse': nothing works (every way is refused)
+function fileChat(mode) {
+  document.getElementById('pane-side').innerHTML = '<div role="button" aria-label="Send">a Send button in the chat list</div>';
+  document.getElementById('pane-side').firstChild.onclick = () => clicks.push('DECOY Send');
+  document.getElementById('stage').innerHTML = `<div id="main" style="min-height:160px"><header><span title="Kabir">Kabir</span>${CALLS}</header>
+    <div class="message-out">an older message</div><footer>${mode !== 'drop' && mode !== 'refuse' ? '<div role="button" aria-label="Attach"><span data-icon="plus-rounded"></span></div>' : ''}
+    <div contenteditable="true" role="textbox"></div><div role="button" aria-label="Voice message"><span data-icon="ptt"></span></div></footer></div>`;
+  const m = document.getElementById('main'), box = m.querySelector('footer [contenteditable]');
+  const toast = () => { const t = document.createElement('div'); t.setAttribute('role', 'status'); t.textContent = '1 file you tried adding is not supported'; document.body.appendChild(t); setTimeout(() => t.remove(), 4000); };
+  const preview = (name) => { const d = document.createElement('div'); d.className = 'preview';
+    d.innerHTML = `<div>${name}</div><div contenteditable="true" role="textbox" aria-label="Add a caption"></div><div role="button" aria-label="Send"><span data-icon="wds-ic-send-filled"></span></div>`;
+    d.querySelector('[aria-label="Send"]').onclick = () => { clicks.push('Send (preview)'); d.remove(); const o = document.createElement('div'); o.className = 'message-out'; o.textContent = name; m.insertBefore(o, m.querySelector('footer')); };
+    document.body.appendChild(d); };
+  const takes = (accept, f) => accept === '*' || accept.split(',').some((a) => a === f.type || (a.endsWith('/*') && f.type.startsWith(a.slice(0, -1))));
+  const wire = (inp, menu, label) => inp.addEventListener('change', () => { const f = inp.files[0]; menu.remove();
+    if (takes(inp.getAttribute('accept'), f)) { clicks.push('chose ' + f.name + ' in ' + label); preview(f.name); } else { clicks.push('refused ' + f.name + ' in ' + label); toast(); } });
+  const ITEMS = [['New sticker', 'image/*'], ['Audio', 'audio/*'], ['Photos & videos', 'image/*,video/mp4,video/3gpp,video/quicktime'], ['Document', '*']];
+  if (mode === 'menu' || mode === 'lazy') m.querySelector('[aria-label="Attach"]').onclick = () => { clicks.push('Attach');
+    const menu = document.createElement('ul'); menu.setAttribute('role', 'application');
+    for (const [label, accept] of ITEMS) { const li = document.createElement('li'); li.setAttribute('role', 'button'); li.textContent = label; menu.appendChild(li);
+      const make = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.setAttribute('accept', accept); inp.style.display = 'none'; li.appendChild(inp); wire(inp, menu, label); };
+      if (mode === 'menu') make(); else li.onclick = () => { clicks.push(label); if (!li.querySelector('input')) make(); }; }   // Chrome blocks the file chooser; the input is there now
+    document.body.appendChild(menu); };
+  box.addEventListener('paste', (e) => { const f = e.clipboardData && e.clipboardData.files[0]; if (f) { clicks.push('pasted ' + f.name); toast(); } });
+  m.addEventListener('dragover', (e) => e.preventDefault());
+  m.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return;
+    if (mode === 'refuse') { clicks.push('refused drop ' + f.name); toast(); } else { clicks.push('dropped ' + f.name); preview(f.name); } });
+}
+async function files() {
+  const job = { kind: 'file', phone: '919000000001', name: 'Kabir', file: 'tok1', filename: 'image (2).pdf', size: 13 };
+  const clean = () => document.querySelectorAll('.preview, [role="application"], [role="status"]').forEach((d) => d.remove());
+  await run('file: a PDF goes into Document (not the photo, audio or sticker box), then the preview Send', () => fileChat('menu'), { ...job, press: true },
+    (r) => r.ok && /attached it as a document and pressed Send/.test(r.how) && clicks.join() === 'Attach,chose image (2).pdf in Document,Send (preview)' && !document.querySelector('.preview'));
+  clean();
+  await run('file: a photo goes into Photos & videos', () => fileChat('menu'), { ...job, file: 'tok2', filename: 'beach.jpg', press: true },
+    (r) => r.ok && /as a photo or video and pressed Send/.test(r.how) && clicks.join() === 'Attach,chose beach.jpg in Photos & videos,Send (preview)');
+  clean();
+  await run('file: the Document input appears only when Document is chosen', () => fileChat('lazy'), { ...job, press: true },
+    (r) => r.ok && clicks.join() === 'Attach,Document,chose image (2).pdf in Document,Send (preview)');
+  clean();
+  await run('file: no attach button or inputs: dropped on the chat instead', () => fileChat('drop'), { ...job, press: true },
+    (r) => r.ok && /dropped it on the chat and pressed Send/.test(r.how) && clicks.join() === 'dropped image (2).pdf,Send (preview)');
+  clean();
+  await run('file: auto-send off, left in the preview for you', () => fileChat('menu'), { ...job, press: false },
+    (r) => r.ok && /left in the preview for you/.test(r.how) && !clicks.includes('Send (preview)') && !!document.querySelector('.preview'));
+  clean();
+  await run('file: WhatsApp refuses every way -> says so, presses no Send at all', () => fileChat('refuse'), { ...job, press: true },
+    (r) => !r.ok && /not supported/.test(r.reason) && !clicks.some((c) => /Send/.test(c)));
+  clean();
+  await run('file: a token vdos never gave -> nothing attached', () => fileChat('menu'), { ...job, file: 'stolen', press: true },
+    (r) => !r.ok && r.reason === 'the file did not come from vdos' && clicks.length === 0);
+  clean();
+  log.push(log.every((l) => l.startsWith('ok')) ? 'ALL PASS' : 'SOME FAILED'); document.getElementById('results').textContent = log.join('\n');
+}
+async function main() {
+  const f = new URLSearchParams(location.search).get('fresh'); if (f) return fresh(f);
+  if (new URLSearchParams(location.search).get('files')) { await wait(500); return files(); }
+  await new Promise((ok) => setTimeout(ok, 500));
+  await run('send: presses Send once the typed message is there', () => chat({ title: 'Testperson', header: CALLS + OTHER, draft: 'Hi there, test!' }),
+    { kind: 'send', phone: '919000000001', name: 'Testperson', text: 'Hi there, test!' },
+    (r) => r.ok && r.how === 'pressed Send' && clicks.join() === 'Send' && document.querySelector('#main footer [contenteditable]').innerText === '');
+  await run('send: chat titled by its number', () => chat({ title: '+91 90000 00001', header: CALLS, draft: 'Good morning' }),
+    { kind: 'send', phone: '919000000001', name: 'Testperson', text: 'Good morning' }, (r) => r.ok && clicks.join() === 'Send');
+  await run('send: emoji-only message', () => chat({ title: 'Testperson', header: CALLS, draft: '👍' }),
+    { kind: 'send', phone: '919000000001', name: 'Testperson', text: '👍' }, (r) => r.ok && clicks.join() === 'Send');
+  await run('call: presses Voice call (not Video call)', () => chat({ title: 'Testperson', header: CALLS + OTHER, draft: '' }),
+    { kind: 'call', phone: '919000000001', name: 'Testperson', video: false }, (r) => r.ok && clicks.join() === 'Voice call' && /call screen is up/.test(r.how));
+  await run('call: video', () => chat({ title: 'Testperson', header: CALLS + OTHER, draft: '' }),
+    { kind: 'call', phone: '919000000001', name: 'Testperson', video: true }, (r) => r.ok && clicks.join() === 'Video call');
+  await run('call: one Call button with a menu', () => chat({ title: 'Testperson', header: '<div role="button" aria-label="Call"><span data-icon="call-dropdown"></span></div>' + OTHER, draft: '' }),
+    { kind: 'call', phone: '919000000001', name: 'Testperson', video: false }, (r) => r.ok && clicks.join() === 'Call,Voice call');
+  await run('call: no call button -> says so, lists button names only', () => chat({ title: 'Testperson', header: OTHER, draft: '' }),
+    { kind: 'call', phone: '919000000001', name: 'Testperson', video: false },
+    (r) => !r.ok && /no call button/.test(r.reason) && JSON.stringify(r.labels) === JSON.stringify(['Search', 'search', 'Menu', 'menu']) && clicks.length === 0);
+  await run('call: wrong chat open -> never presses (waits, then gives up)', () => chat({ title: 'Somebody Else', header: CALLS, draft: '' }),
+    { kind: 'call', phone: '919000000001', name: 'Testperson', video: false }, (r) => !r.ok && r.reason === 'the chat did not open' && clicks.length === 0);
+  await run('send: a different draft in the box -> never presses', () => chat({ title: 'Testperson', header: CALLS, draft: 'something else entirely' }),
+    { kind: 'send', phone: '919000000001', name: 'Testperson', text: 'Hi there, test!' }, (r) => !r.ok && r.reason === 'the message was not typed in the chat' && clicks.length === 0);
+  log.push(log.every((l) => l.startsWith('ok')) ? 'ALL PASS' : 'SOME FAILED');
+  document.getElementById('results').textContent = log.join('\n');
+}
+main();
+</script>
+<script src="../bridge-wa.js"></script>
+</body>
+</html>
