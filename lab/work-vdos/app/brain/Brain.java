@@ -1322,6 +1322,7 @@ public class Brain {
         out.put("command", g.plan.size() == 1 ? (g.plan.get(0).prim.startsWith("cmd:") ? g.plan.get(0).prim.substring(4) : g.plan.get(0).prim) : g.plan.size() + " steps");
         boolean click = false; for (Step s : g.plan) if (!"safe".equals(stepRisk(s)) && !s.prim.equals("send") && !s.prim.equals("call")) click = true;
         out.put("argv", planText(g.plan)); out.put("ask", askText(g.plan)); out.put("risk", risk); out.put("needsClick", click); out.put("auto", false);
+        final List<String> steps = new ArrayList<>(); for (Step s : g.plan) steps.add(s.prim); out.put("steps", steps);   // what each step is (the app's forms)
         for (Step s : g.plan) if (s.choices != null && s.choices.size() > 1 && !s.all) {      // "send these": no choice to make
             final List<String> lines = new ArrayList<>(); for (int i = 0; i < s.choices.size(); i++) lines.add(choiceLine(s.choices.get(i), i + 1));
             out.put("choices", lines); break;

@@ -7,7 +7,7 @@ export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Cont
 APP=build/vdos.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/cls
 "$JAVA_HOME/bin/javac" -nowarn -d build/cls ../../work-eyes/app/src/ai/modell/eyes/{AllNet,AnTables,Dna,Eyes,ModelL}.java brain/Brain.java
-swiftc -swift-version 5 -O -parse-as-library -target arm64-apple-macosx26.0 Sources/App.swift Sources/Listener.swift Sources/Views.swift Sources/Badge.swift -o "$APP/Contents/MacOS/vdos"
+swiftc -swift-version 5 -O -parse-as-library -target arm64-apple-macosx26.0 Sources/App.swift Sources/Listener.swift Sources/Views.swift Sources/Badge.swift Sources/Morph.swift Sources/Simple.swift -o "$APP/Contents/MacOS/vdos"
 swiftc -swift-version 5 -O contacts/contacts.swift -o "$APP/Contents/MacOS/vdos-contacts"
 cp Info.plist "$APP/Contents/Info.plist"
 # vdos's Finder extension: "Send with vdos (say who)" in Finder's right-click menu (it only hands the files' paths to vdos)

@@ -274,6 +274,20 @@ request"). Found with a record of every request after "hey dos" (~/.vdos/listene
 with words, recognizer error codes, how it ended, seconds, number of request words; never the words) and a test switch
 (~/.vdos/wake-sim acts as if "hey dos" was heard). Same test before and after the fix: 5 results with words and 0 words sent; then
 "What time is it" (4 words) sent to the brain.
+LIVE 16:04-16:08, 1 Dec 2026 (the owner: "It worked"): 4 requests after "hey dos" in a row, each with a pause after the phrase, all sent (7, 2, 2 and 2 words; one recognizer run each, no errors), e.g. "Close terminal" and "Open YouTube", each confirmed with a yes.
+
+**The simple window (1 Dec 2026, the owner: "make ui apple level simple blank just 1 big mac transforming into what we ask like in
+transformers transition").** The window is now blank (white, or black in dark mode) with one big Mac in the middle, one line of words
+under it, and Yes / No only while vdos waits for one (Reply / No reply for a reply; the file list when it asks which one). Click the Mac
+to talk, or say "hey dos". The Mac is 14 pieces (`Sources/Morph.swift`); every form uses the same 14, so a change of form sends the
+pieces flying apart, flipping in 3-D, and snapping one after another into the new shape. Forms: the Mac, a phone (calls), a message
+bubble (sends), a music note (play, the song on), a clock (showing the real time, ticking), a battery (showing the charge it read), a
+camera (screenshot), a document (files, copy), a video camera (Meet), a magnifier (web search), a speaker (say out loud, volume, mute),
+a moon (dark mode), a lock, an app window (open or quit an app), a bell (notifications). A plan of several steps turns into each step
+in turn ("send my battery level to Kabir": battery, then message); the brain now sends each step's building block or mac.py function
+(`steps`). The old dashboard is one click away (top right). Seen on screen: the clock with the real time under "Tuesday 01 December
+2026, 16:27", the idle MacBook (aluminium, notch, wallpaper light), "Battery?" with Yes / No; first try kept the Mac while vdos listened
+for the yes, fixed (a yes/no keeps the asked-for form; the Mac comes back for a new request).
 
 ## Not yet
 

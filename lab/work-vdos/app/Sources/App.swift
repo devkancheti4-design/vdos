@@ -14,7 +14,7 @@ struct VDOSApp: App {
     @StateObject private var model = AppModel.shared
     var body: some Scene {
         WindowGroup("vdos") {
-            ContentView()
+            RootView()
                 .environmentObject(model)
                 .frame(minWidth: 1020, minHeight: 680)
                 .task { await model.start() }
@@ -44,6 +44,8 @@ struct Entry: Identifiable {
     var offerID: String? = nil
     var replyID: String? = nil, replyName = ""                 // a WhatsApp reply waiting for "reply or no reply"
     var choices: [String] = []                                   // files Model L listed: say or tap a number
+    var steps: [String] = []                                     // each step's building block or mac.py function (the simple view's forms)
+    let at = Date()
     var state: State = .thinking
     var needsClick = false, auto = false, askingTeacher = false, replying = false
 }
@@ -274,6 +276,7 @@ final class AppModel: ObservableObject {
             e.kind = kind; e.command = r["command"] as? String ?? ""; e.argv = r["argv"] as? String ?? ""
             e.needsClick = r["needsClick"] as? Bool ?? false; e.state = .offer; e.output = ""; e.answer = ""; e.ask = r["ask"] as? String ?? ""
             e.choices = r["choices"] as? [String] ?? []
+            e.steps = r["steps"] as? [String] ?? []
             let u: AVSpeechUtterance?
             switch e.who {
             case "Claude", "Stand-in teacher": u = say(kind == "recipe" ? "I have a new command for that: \(e.command). Add it?" : (e.ask.isEmpty ? "I think you want \(e.command)." : e.ask))
